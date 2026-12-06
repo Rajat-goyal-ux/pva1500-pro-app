@@ -1,8 +1,3 @@
-/**
- * PVA-1500 Solmetric CSV Parser & IEC 60891 Standard Calculation Engine
- * Security Hardened & Flexible Multi-Format CSV Support
- */
-
 // Sanitize inputs against HTML/Script injection
 export const sanitizeString = (str) => {
   if (typeof str !== 'string') return '';
@@ -27,6 +22,7 @@ export const parsePvaCsv = (text, fileName) => {
   let isc_meas = null;
   let voc_meas = null;
   let pmax_meas = null;
+  let isSample = false;
 
   // Array to collect I-V curve datapoints if present in CSV
   const rawCurvePoints = [];
@@ -36,62 +32,51 @@ export const parsePvaCsv = (text, fileName) => {
     if (parts.length < 2) return;
 
     const key = parts[0].toLowerCase();
-    const val = parseFloat(parts[1]);
+    if (key === 'data type' && parts[1].toLowerCase() === 'synthetic training') isSample = true;
+    const val = parts[1] === '' ? NaN : Number(parts[1]);
 
     // Flexible Irradiance matching
-    if ((key.includes('irradiance') || key.includes('irr') || key === 'g') && !isNaN(val)) {
+    if ((key.includes('irradiance') || key.includes('irr') || key === 'g') && Number.isFinite(val)) {
       if (irr === null) irr = val;
     }
 
     // Flexible Temperature matching
-    if ((key.includes('temperature') || key.includes('temp') || key === 'tmod' || key === 't_cell') && !isNaN(val)) {
+    if (!key.includes('ambient') && (key.includes('temperature') || key.includes('temp') || key === 'tmod' || key === 't_cell') && Number.isFinite(val)) {
       if (temp === null) temp = val;
     }
 
     // Flexible Isc matching
-    if ((key.includes('isc') || key.includes('short circuit current')) && !isNaN(val)) {
+    if ((key.includes('isc') || key.includes('short circuit current')) && Number.isFinite(val)) {
       if (isc_meas === null) isc_meas = val;
     }
 
     // Flexible Voc matching
-    if ((key.includes('voc') || key.includes('open circuit voltage')) && !isNaN(val)) {
+    if ((key.includes('voc') || key.includes('open circuit voltage')) && Number.isFinite(val)) {
       if (voc_meas === null) voc_meas = val;
     }
 
     // Flexible Pmax matching
-    if ((key.includes('pmax') || key.includes('maximum power')) && !isNaN(val)) {
+    if ((key.includes('pmax') || key.includes('maximum power')) && Number.isFinite(val)) {
       if (pmax_meas === null) pmax_meas = val;
     }
 
     // Parse voltage/current data rows if numerical table
-    const vVal = parseFloat(parts[0]);
-    const iVal = parseFloat(parts[1]);
-    if (!isNaN(vVal) && !isNaN(iVal) && parts.length >= 2) {
+    const vVal = parts[0] === '' ? NaN : Number(parts[0]);
+    const iVal = val;
+    if (Number.isFinite(vVal) && Number.isFinite(iVal)) {
       rawCurvePoints.push({ v: vVal, i: iVal });
     }
   });
 
-  // Extract Isc/Voc from raw curve points if header summary key was not present
-  if (rawCurvePoints.length > 0) {
-    if (!isc_meas) {
-      // Current at lowest voltage
-      const sortedByV = [...rawCurvePoints].sort((a, b) => a.v - b.v);
-      isc_meas = sortedByV[0]?.i || 13.0;
-    }
-
-    if (!voc_meas) {
-      // Voltage at zero current
-      const sortedByV = [...rawCurvePoints].sort((a, b) => b.v - a.v);
-      voc_meas = sortedByV[0]?.v || 48.0;
-    }
+  // Measured endpoint rows can stand in for missing summary fields.
+  for (const point of rawCurvePoints) {
+    if (isc_meas === null && point.v === 0) isc_meas = point.i;
+    if (voc_meas === null && point.i === 0) voc_meas = point.v;
   }
 
-  // Fallback defaults if file missing header values
-  if (irr === null || isNaN(irr)) irr = 985;
-  if (temp === null || isNaN(temp)) temp = 42.0;
-  if (!isc_meas || isNaN(isc_meas)) isc_meas = 13.10;
-  if (!voc_meas || isNaN(voc_meas)) voc_meas = 46.80;
-  if (!pmax_meas || isNaN(pmax_meas)) pmax_meas = isc_meas * voc_meas * 0.76;
+  if (!(irr > 0) || temp === null || !(isc_meas > 0) || !(voc_meas > 0)) {
+    return null;
+  }
 
   return {
     fileName: sanitizeString(fileName),
@@ -99,7 +84,8 @@ export const parsePvaCsv = (text, fileName) => {
     temp,
     isc_meas,
     voc_meas,
-    pmax_meas
+    pmax_meas,
+    isSample
   };
 };
 
@@ -113,19 +99,28 @@ export const calculateStcMetrics = (modules, stcSpecs) => {
     tolerance
   } = stcSpecs;
 
+  if (!Object.values(stcSpecs).every(Number.isFinite) || isc_stc <= 0 || voc_stc <= 0 || tolerance < 0) {
+    return [];
+  }
+
   const alphaFrac = alpha / 100;
   const betaFrac = beta / 100;
 
-  return modules.map((mod, index) => {
+  const results = modules.map((mod, index) => {
     const dT = mod.temp - stc_temp;
     
-    // Expected STC Corrected values (IEC 60891 Standard)
+    // Estimate expected field endpoints from reference specifications.
     const isc_exp = isc_stc * (mod.irr / 1000) * (1 + alphaFrac * dT);
     const voc_exp = voc_stc * (1 + betaFrac * dT);
+
+    if (!Number.isFinite(isc_exp) || !Number.isFinite(voc_exp) || isc_exp <= 0 || voc_exp <= 0) {
+      return null;
+    }
 
     // Percentage Deviations
     const isc_dev = ((mod.isc_meas - isc_exp) / isc_exp) * 100;
     const voc_dev = ((mod.voc_meas - voc_exp) / voc_exp) * 100;
+    if (!Number.isFinite(isc_dev) || !Number.isFinite(voc_dev)) return null;
 
     // Pass / Fail Evaluation
     const isc_pass = Math.abs(isc_dev) <= tolerance;
@@ -149,6 +144,7 @@ export const calculateStcMetrics = (modules, stcSpecs) => {
       curvePoints
     };
   });
+  return results.includes(null) ? [] : results;
 };
 
 const generateIvCurvePoints = (vocMeas, iscMeas, vocExp, iscExp) => {
@@ -166,6 +162,7 @@ const generateIvCurvePoints = (vocMeas, iscMeas, vocExp, iscExp) => {
 
     points.push({
       voltage: parseFloat(vMeas.toFixed(2)),
+      expectedVoltage: parseFloat(vExp.toFixed(2)),
       currentMeas: parseFloat(iMeas.toFixed(2)),
       currentExp: parseFloat(iExp.toFixed(2)),
       powerMeas: parseFloat(pMeas.toFixed(2)),

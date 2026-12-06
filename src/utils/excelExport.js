@@ -8,6 +8,7 @@ export const exportExcelData = (reportInfo, stcSpecs, analysisData) => {
     ['Inspector', reportInfo.inspector || 'Rajat Goyal'],
     ['Date', reportInfo.date || new Date().toLocaleDateString()],
     [''],
+    ['Data source', reportInfo.isSample ? 'Includes synthetic training data' : 'Uploaded measurements'],
     ['STC Parameters'],
     ['Isc STC (A)', stcSpecs.isc_stc],
     ['Voc STC (V)', stcSpecs.voc_stc],

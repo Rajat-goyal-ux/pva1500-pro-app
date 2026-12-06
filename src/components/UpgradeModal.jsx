@@ -49,7 +49,7 @@ export const UpgradeModal = ({ isOpen, onClose }) => {
             Upgrade to <span className="text-amber-400">PVA-1500 Pro</span>
           </h2>
           <p className="text-xs text-slate-400 font-mono mt-1">
-            Unlock enterprise IEC 60891 analytics, clean PDF reports & unlimited bulk analysis
+            Unlock bulk solar PV analytics, clean PDF reports & unlimited bulk analysis
           </p>
         </div>
 
@@ -60,7 +60,6 @@ export const UpgradeModal = ({ isOpen, onClose }) => {
             <ul className="space-y-2 text-slate-400">
               <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-emerald-400" /> Basic STC Corrections</li>
               <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-emerald-400" /> Up to 5 CSVs per batch</li>
-              <li className="flex items-center gap-2"><X className="w-3.5 h-3.5 text-rose-400" /> AdSense Ads Shown</li>
               <li className="flex items-center gap-2"><X className="w-3.5 h-3.5 text-rose-400" /> Watermarked PDF Reports</li>
             </ul>
           </div>

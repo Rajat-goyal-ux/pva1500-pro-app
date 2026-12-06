@@ -35,14 +35,12 @@ export const IVCurveChart = ({ analysisData }) => {
   if (!currentMod) return null;
 
   const curveData = currentMod.curvePoints || [];
-  const labels = curveData.map(p => p.voltage);
 
   const chartData = {
-    labels,
     datasets: [
       {
-        label: 'Measured I-V Curve (A)',
-        data: curveData.map(p => p.currentMeas),
+        label: 'Model from measured endpoints (A)',
+        data: curveData.map(p => ({ x: p.voltage, y: p.currentMeas })),
         borderColor: '#00f2fe',
         backgroundColor: (context) => {
           const chart = context.chart;
@@ -65,8 +63,8 @@ export const IVCurveChart = ({ analysisData }) => {
         yAxisID: 'y'
       },
       {
-        label: 'Expected STC Curve (A)',
-        data: curveData.map(p => p.currentExp),
+        label: 'Model from expected field endpoints (A)',
+        data: curveData.map(p => ({ x: p.expectedVoltage, y: p.currentExp })),
         borderColor: '#00f5a0',
         borderDash: [5, 5],
         borderWidth: 1.8,
@@ -76,7 +74,7 @@ export const IVCurveChart = ({ analysisData }) => {
       },
       {
         label: 'Power Curve P-V (W)',
-        data: curveData.map(p => p.powerMeas),
+        data: curveData.map(p => ({ x: p.voltage, y: p.powerMeas })),
         borderColor: '#e056fd',
         backgroundColor: 'transparent',
         borderWidth: 2,
@@ -92,7 +90,8 @@ export const IVCurveChart = ({ analysisData }) => {
     responsive: true,
     maintainAspectRatio: false,
     interaction: {
-      mode: 'index',
+      mode: 'nearest',
+      axis: 'x',
       intersect: false
     },
     plugins: {
@@ -120,6 +119,7 @@ export const IVCurveChart = ({ analysisData }) => {
     },
     scales: {
       x: {
+        type: 'linear',
         grid: { color: 'rgba(255, 255, 255, 0.05)' },
         ticks: { color: '#94a3b8', font: { family: 'JetBrains Mono', size: 10 } },
         title: { display: true, text: 'Voltage V (Volts)', color: '#64748b', font: { family: 'JetBrains Mono', size: 10 } }
@@ -155,7 +155,7 @@ export const IVCurveChart = ({ analysisData }) => {
               Visual I-V & P-V Curve Graph Plotter
               <Sparkles className="w-3.5 h-3.5 text-amber-400 animate-spin" style={{ animationDuration: '8s' }} />
             </h3>
-            <p className="text-[11px] text-slate-400 font-mono">Diode simulation & field data overlay</p>
+            <p className="text-[11px] text-slate-400 font-mono">Modeled curves based on Isc and Voc endpoints</p>
           </div>
         </div>
 

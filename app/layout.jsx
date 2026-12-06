@@ -1,4 +1,3 @@
-import Script from 'next/script';
 import './globals.css';
 
 export const viewport = {
@@ -10,7 +9,7 @@ export const viewport = {
 
 export const metadata = {
   title: 'PVA-1500 Pro | Solar I-V Curve Analysis Platform',
-  description: 'PVA-1500 Pro IV Analysis Tool - Professional Solar PV Plant Inspection, I-V Curve Corrections, IEC Standards Compliance & Report Generator.',
+  description: 'Compare PVA-1500 CSV measurements with expected Isc and Voc, try downloadable practice data, and export PDF or XLSX results.',
   manifest: '/manifest.json',
 };
 
@@ -29,19 +28,6 @@ export default function RootLayout({ children }) {
           rel="stylesheet"
         />
 
-        {/* Static Inline Script for Direct AdSense Crawler Scanning */}
-        <script
-          async
-          src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2090516545725907"
-          crossOrigin="anonymous"
-        ></script>
-
-        {/* Next.js Interactive Script */}
-        <Script
-          src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2090516545725907"
-          strategy="afterInteractive"
-          crossOrigin="anonymous"
-        />
       </head>
       <body className="bg-[#020408] text-white min-h-screen font-sans antialiased">
         {children}

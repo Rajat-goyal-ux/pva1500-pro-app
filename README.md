@@ -1,28 +1,27 @@
 # ☀️ PVA-1500 Pro | Solar I-V Curve Analysis Platform
 
-> **Production-grade Solar PV String Inspection Tool & IEC 60891 Standard Calculation Engine.**  
-> Built with Next.js 15 App Router, React 19, Vite 5, Chart.js, Firebase Google Auth, Google AdSense, Tailwind/Vanilla Glassmorphic Design, and Progressive Web App (PWA) installation for Windows & Android.
+> **Solar PV field measurement comparison and reporting tool.**
+> Built with Next.js 15 App Router, React 19, Vite 5, Chart.js, Firebase Google Auth, Tailwind/Vanilla Glassmorphic Design, and Progressive Web App (PWA) installation for Windows & Android.
 
 ---
 
 ## 🚀 Key Features
 
-1. **IEC 60891 STC Corrections**:
+1. **Isc and Voc comparison**:
    - Automated Solmetric PVA-1500 CSV file parser.
-   - Temperature & Irradiance STC corrections ($I_{sc,exp}$, $V_{oc,exp}$).
+   - Expected field values based on temperature and irradiance ($I_{sc,exp}$, $V_{oc,exp}$).
    - Configurable tolerance thresholds with visual PASS/FAIL badges.
 
 2. **Interactive I-V & P-V Curve Graphing**:
    - Powered by Chart.js canvas.
-   - Compares Measured Curve vs Expected STC Curve for individual modules.
+   - Plots modelled curves from measured and expected endpoints for individual modules.
 
 3. **Secure Google Sign-In (Firebase Auth)**:
    - OAuth Google Sign-In with avatar sync and logout session management.
 
-4. **Freemium & AdSense Monetization**:
-   - Pre-rendered Google AdSense meta tag (`ca-pub-2090516545725907`) and script tags.
-   - Integrated Google AdSense banner placements (`<AdBanner />`).
-   - Free vs Pro Tier subscription model ($9.99/mo).
+4. **Reports and publisher verification**:
+   - Direct PDF and XLSX downloads.
+   - Site verification uses the AdSense metadata and `public/ads.txt`.
 
 5. **Cross-Platform (Windows & Android App)**:
    - Full Progressive Web App (PWA) manifest with Service Worker offline support.

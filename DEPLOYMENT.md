@@ -44,26 +44,11 @@ To verify your site in Google AdSense:
    <meta name="google-adsense-account" content="ca-pub-2090516545725907" />
    ```
 
-2. **Official AdSense Async Script**:
-   ```html
-   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2090516545725907" crossorigin="anonymous"></script>
-   ```
+2. **Ads.txt**: Confirm that the publisher entry in `public/ads.txt` is served on your public production domain.
 
-3. **`ads.txt` File**:
-   Located in `public/ads.txt`:
-   ```text
-   google.com, pub-2090516545725907, DIRECT, f08c47fec0942fa0
-   ```
+3. **Site review**: Use the live production URL listed in AdSense. Check the analysis guide and sample workflow while signed out, and confirm there are no AdSense script requests on the upload workspace. After verifying the new deployment, request review in AdSense.
 
-4. **Disable Vercel Deployment Protection**:
-   - Go to [Vercel Dashboard](https://vercel.com/dashboard) -> Select `pva1500-pro-app`.
-   - Go to **Settings** -> **Deployment Protection**.
-   - Under **Vercel Authentication**, select **Disabled (Off)** and click **Save**.
-
-5. **AdSense Site Submission**:
-   - In Google AdSense Dashboard, enter domain without `https://`:
-     `pva1500-pro-jlnm0vrdf-rajatgoyal8770-6375s-projects.vercel.app` (or your connected TLD domain).
-   - Click **Submit / Verify**.
+4. **Guide advertising after approval**: Keep Auto ads disabled for the site. Create a responsive display ad unit in AdSense and set its numeric slot ID as the Production build environment variable `ADSENSE_GUIDE_SLOT`. The code loads ads on the three guide articles only. Leave the variable unset during review. Configure Google's required consent messaging for the regions you serve before enabling the slot, then redeploy. Test that Google ad requests are absent on the tool, guide index, privacy and error pages.
 
 ---
 

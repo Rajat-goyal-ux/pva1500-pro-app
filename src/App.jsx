@@ -1,15 +1,14 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useAuth } from './context/AuthContext';
+import { AnalysisGuide } from './components/AnalysisGuide';
 import { Header } from './components/Header';
 import { StatsOverview } from './components/StatsOverview';
 import { IVCurveChart } from './components/IVCurveChart';
-import { AdBanner } from './components/AdBanner';
 import { UpgradeModal } from './components/UpgradeModal';
 import { FeedbackModal } from './components/FeedbackModal';
 import { LegalModals } from './components/LegalModals';
-import { AdRewardedModal } from './components/AdRewardedModal';
 import { Footer } from './components/Footer';
 import { ActiveTheoryBackground } from './components/ActiveTheoryBackground';
 import { CursorFollower } from './components/CursorFollower';
@@ -19,7 +18,6 @@ import { exportExcelData } from './utils/excelExport';
 
 import {
   UploadCloud,
-  FileText,
   FileSpreadsheet,
   RefreshCw,
   Play,
@@ -31,8 +29,6 @@ import {
   Crown,
   Search,
   Zap,
-  ArrowRight,
-  Radio,
   Download
 } from 'lucide-react';
 
@@ -63,12 +59,6 @@ export function App() {
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
   const [activeLegalModal, setActiveLegalModal] = useState(null);
 
-  // Ad-Rewarded Report Download State
-  const [showAdRewardedModal, setShowAdRewardedModal] = useState(false);
-  const [rewardedReportType, setRewardedReportType] = useState('PDF');
-  // Set adsenseApproved to false for CURRENT 100% FREE ACCESS. Set to true once approved!
-  const [adsenseApproved, setAdsenseApproved] = useState(false);
-
   // STC Configuration Specs
   const [stcSpecs, setStcSpecs] = useState(INITIAL_STC_SPECS);
 
@@ -81,17 +71,15 @@ export function App() {
   });
 
   // Uploaded Files & Processed Data
-  const [rawModules, setRawModules] = useState(INITIAL_SAMPLE_MODULES);
-  const [analysisData, setAnalysisData] = useState([]);
-  const [statusMsg, setStatusMsg] = useState({ text: '✅ Solar Files Logged • Adjust Specs/Details below then click "Run IEC Analysis"', type: 'ok' });
-  const [tableSearch, setTableSearch] = useState('');
+  const [rawModules, setRawModules] = useState([]);
+  const uploadVersion = useRef(0);
+  const [isLoading, setIsLoading] = useState(false);
+  const [isSample, setIsSample] = useState(false);
+  const analysisData = useMemo(() => calculateStcMetrics(rawModules, stcSpecs), [rawModules, stcSpecs]);
+  const resultInfo = { ...reportInfo, isSample };
 
-  useEffect(() => {
-    if (rawModules && rawModules.length > 0) {
-      const calculated = calculateStcMetrics(rawModules, stcSpecs);
-      setAnalysisData(calculated);
-    }
-  }, [stcSpecs, rawModules]);
+  const [statusMsg, setStatusMsg] = useState({ text: 'Upload a CSV or load the sample data to start.', type: 'info' });
+  const [tableSearch, setTableSearch] = useState('');
 
   useEffect(() => {
     if (user && !reportInfo.inspector) {
@@ -111,71 +99,76 @@ export function App() {
   };
 
   // Handle File Upload
-  const handleFileUpload = (files) => {
+  const handleFileUpload = async (files) => {
     const fileList = Array.from(files);
-    if (!fileList.length) {
-      setStatusMsg({ text: 'Please select valid PVA-1500 files', type: 'err' });
-      return;
-    }
+    if (!fileList.length) return;
+
+    const version = ++uploadVersion.current;
+    setRawModules([]);
+    setIsSample(false);
+    setIsLoading(false);
+    setTableSearch('');
 
     if (!isPro && fileList.length > 5) {
       setShowUpgradeModal(true);
-      setStatusMsg({ text: 'Free tier limited to 5 CSVs per batch. Upgrade to Pro for unlimited bulk upload!', type: 'err' });
+      setStatusMsg({ text: 'The free tier supports up to 5 files per batch.', type: 'err' });
       return;
     }
 
-    let loadedModules = [];
-    let count = 0;
+    setIsLoading(true);
+    setStatusMsg({ text: 'Reading measurement files…', type: 'info' });
+    const reads = await Promise.allSettled(fileList.map(async file => parsePvaCsv(await file.text(), file.name)));
+    if (version !== uploadVersion.current) return;
 
-    fileList.forEach(file => {
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const parsed = parsePvaCsv(e.target.result, file.name);
-        if (parsed) loadedModules.push(parsed);
-        count++;
+    setIsLoading(false);
+    const rejected = fileList.filter((_, index) => reads[index].status !== 'fulfilled' || !reads[index].value);
+    if (rejected.length) {
+      const names = rejected.map(file => file.name).join(', ');
+      setStatusMsg({
+        text: `Could not analyse: ${names}. Check that each file is readable and has irradiance, module temperature, Isc and Voc, then re-upload the batch.`,
+        type: 'err',
+      });
+      return;
+    }
 
-        if (count === fileList.length) {
-          if (loadedModules.length === 0) {
-            setStatusMsg({ text: 'Could not parse values from uploaded file. Using standard solar data.', type: 'err' });
-            return;
-          }
-
-          setRawModules(loadedModules);
-          const calculated = calculateStcMetrics(loadedModules, stcSpecs);
-          setAnalysisData(calculated);
-
-          setStatusMsg({
-            text: `🎉 ${calculated.length} Modules Uploaded! Verify Specifications & Site Details below, then click "Run IEC Analysis".`,
-            type: 'ok'
-          });
-        }
-      };
-      reader.readAsText(file);
-    });
+    const modules = reads.map(result => result.value);
+    setIsSample(modules.some(module => module.isSample));
+    setRawModules(modules);
+    setStatusMsg({ text: `Loaded ${reads.length} measurement file(s). Check the module specifications and compare the results below.`, type: 'ok' });
   };
 
   const loadSampleData = () => {
+    uploadVersion.current++;
+    applyStcPreset('perc');
+    setIsLoading(false);
+    setIsSample(true);
+    setTableSearch('');
     setRawModules(INITIAL_SAMPLE_MODULES);
-    const calculated = calculateStcMetrics(INITIAL_SAMPLE_MODULES, stcSpecs);
-    setAnalysisData(calculated);
-    setStatusMsg({ text: '✅ Loaded 6 sample PVA-1500 modules.', type: 'ok' });
+    setStatusMsg({ text: 'Loaded 6 synthetic training modules with the example specifications.', type: 'ok' });
   };
 
   const runAnalysis = () => {
     if (!rawModules.length) {
-      loadSampleData();
+      setStatusMsg({ text: 'Upload a CSV or load the sample data first.', type: 'info' });
       return;
     }
-    const calculated = calculateStcMetrics(rawModules, stcSpecs);
-    setAnalysisData(calculated);
-    setStatusMsg({ text: `⚡ IEC 60891 STC Analysis executed successfully for ${calculated.length} modules! Scroll down for visual graph & report export.`, type: 'ok' });
+    if (analysisData.length) {
+      setStatusMsg({ text: `Compared measured and expected values for ${analysisData.length} module(s).`, type: 'ok' });
+    }
   };
 
   const handleReset = () => {
+    uploadVersion.current++;
     setRawModules([]);
-    setAnalysisData([]);
-    setStatusMsg({ text: 'Reset complete. Upload CSV files or click "Load Sample Data".', type: 'info' });
+    setIsSample(false);
+    setIsLoading(false);
+    setTableSearch('');
+    setStatusMsg({ text: 'Upload a CSV or select Load Sample Data.', type: 'info' });
   };
+
+  const currentStatus = rawModules.length && !analysisData.length
+    ? { text: 'Enter valid module specifications. Isc and Voc must give positive expected values, and tolerance must be zero or greater.', type: 'err' }
+    : statusMsg;
 
   const filteredAnalysisData = analysisData.filter(m => {
     if (!tableSearch) return true;
@@ -186,33 +179,6 @@ export function App() {
       (m.overall_pass ? 'pass' : 'fail').includes(q)
     );
   });
-
-  // Report Trigger Handlers
-  const handleOpenPdfModal = () => {
-    if (!analysisData || analysisData.length === 0) {
-      alert('Please click "Run IEC Analysis" or upload CSV files first.');
-      return;
-    }
-    setRewardedReportType('PDF');
-    setShowAdRewardedModal(true);
-  };
-
-  const handleOpenExcelModal = () => {
-    if (!analysisData || analysisData.length === 0) {
-      alert('Please click "Run IEC Analysis" or upload CSV files first.');
-      return;
-    }
-    setRewardedReportType('XLSX');
-    setShowAdRewardedModal(true);
-  };
-
-  const executeDownload = () => {
-    if (rewardedReportType === 'PDF') {
-      exportPdfReport(reportInfo, stcSpecs, analysisData, isPro);
-    } else {
-      exportExcelData(reportInfo, stcSpecs, analysisData);
-    }
-  };
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center text-center relative overflow-hidden selection:bg-cyan-400 selection:text-slate-950 w-full">
@@ -229,20 +195,10 @@ export function App() {
         setDarkMode={setDarkMode}
       />
 
-      {/* Centered Hero Tag Pill */}
-      <div className="max-w-4xl w-full mx-auto px-6 pt-3 pb-1 flex items-center justify-center text-center z-10">
-        <div className="trending-pill cursor-pointer px-5 py-1.5 text-xs shadow-lg shadow-cyan-500/20 mx-auto" onClick={() => setShowUpgradeModal(true)}>
-          <Radio className="w-3.5 h-3.5 text-cyan-400 animate-pulse" />
-          <span className="font-syne font-bold text-white tracking-wider">PVA-1500 PRO • UNLIMITED FREE REPORT ACCESS ACTIVE</span>
-          <ArrowRight className="w-3.5 h-3.5 text-cyan-400" />
-        </div>
-      </div>
-
-      {/* Top Ad Banner */}
-      <AdBanner slot="1111111111" />
-
       {/* Sleek Compact Workspace Container */}
       <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-4 space-y-6 z-10 flex flex-col items-center justify-center text-center">
+
+        <AnalysisGuide />
 
         {/* STEP 1: FILE UPLOAD DROPZONE */}
         <div className="glass-card-transparent max-w-xl w-full p-6 text-center relative group border border-cyan-500/35 mx-auto">
@@ -250,7 +206,11 @@ export function App() {
             type="file"
             accept=".csv,.txt,.dat,text/csv"
             multiple
-            onChange={(e) => handleFileUpload(e.target.files)}
+            aria-label="Select PVA-1500 measurement files"
+            onChange={(event) => {
+              handleFileUpload(event.target.files);
+              event.target.value = '';
+            }}
             className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
           />
 
@@ -263,10 +223,10 @@ export function App() {
 
             <div className="text-center">
               <h2 className="text-xl font-extrabold font-syne text-white tracking-tight text-center">
-                Drop PVA-1500 CSV Files
+                Upload PVA-1500 CSV files
               </h2>
               <p className="text-xs text-slate-300 font-mono text-center">
-                Click to browse or drag & drop inspection files
+                Choose inspection files from your device.
               </p>
             </div>
 
@@ -418,7 +378,7 @@ export function App() {
               </div>
 
               <div>
-                <label className="block text-[11px] text-slate-400 font-mono mb-1 text-center">Certified Inspector Name</label>
+                <label className="block text-[11px] text-slate-400 font-mono mb-1 text-center">Inspector name</label>
                 <input
                   type="text"
                   value={reportInfo.inspector}
@@ -435,10 +395,11 @@ export function App() {
         <div className="glass-card-transparent max-w-xl w-full p-4 flex flex-wrap items-center justify-center gap-4 text-center mx-auto border-2 border-cyan-400/40 shadow-xl shadow-cyan-500/20">
           <button
             onClick={runAnalysis}
+            disabled={isLoading}
             className="btn-animated-cyber bg-gradient-to-r from-cyan-400 via-cyan-500 to-emerald-400 text-slate-950 font-extrabold text-xs py-3 px-8 shadow-cyan-500/50"
           >
             <Zap className="w-4 h-4 fill-current animate-bounce" />
-            <span>⚡ Run IEC 60891 Analysis</span>
+            <span>Compare measurements</span>
           </button>
 
           <button onClick={loadSampleData} className="btn-animated-cyber btn-animated-emerald text-[11px] py-2 px-4">
@@ -453,21 +414,22 @@ export function App() {
         </div>
 
         {/* Status Notification Pill */}
-        <div className={`text-[11px] font-mono px-5 py-2 rounded-xl border flex items-center gap-2 justify-center text-center mx-auto max-w-xl w-full ${
-          statusMsg.type === 'err'
+        <div role="status" className={`text-[11px] font-mono px-5 py-2 rounded-xl border flex items-center gap-2 justify-center text-center mx-auto max-w-xl w-full ${
+          currentStatus.type === 'err'
             ? 'bg-rose-500/10 text-rose-400 border-rose-500/30'
-            : statusMsg.type === 'ok'
+            : currentStatus.type === 'ok'
             ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
             : 'bg-slate-900/80 text-slate-300 border-slate-700'
         }`}>
-          {statusMsg.type === 'err' ? <AlertCircle className="w-3.5 h-3.5" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
-          <span>{statusMsg.text}</span>
+          {currentStatus.type === 'err' ? <AlertCircle className="w-3.5 h-3.5" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
+          <span>{currentStatus.text}</span>
         </div>
 
         {/* STEP 4 & 5: RESULTS SECTION */}
         {analysisData.length > 0 && (
           <div className="w-full space-y-8 pt-2 text-center">
 
+            {isSample && <p className="text-sm text-cyan-200">Includes synthetic training data</p>}
             {/* Metrics Overview Bento Cards */}
             <StatsOverview analysisData={analysisData} stcSpecs={stcSpecs} />
 
@@ -479,10 +441,10 @@ export function App() {
               <div className="flex flex-col items-center justify-center gap-4 mb-4 pb-3 border-b border-white/10 w-full text-center">
                 <div className="text-center">
                   <h3 className="text-base font-bold font-syne text-white flex items-center justify-center gap-2 text-center">
-                    IEC 60891 STC Corrections & Compliance Table
+                    Measured vs. expected Isc and Voc
                   </h3>
                   <p className="text-[11px] text-slate-400 font-mono mt-0.5 text-center">
-                    Calculated STC expected values (Isc, Voc) vs measured PVA-1500 field values
+                    Expected values are estimated at the recorded measurement conditions.
                   </p>
                 </div>
 
@@ -504,7 +466,7 @@ export function App() {
                 <table className="table-spacious-centered">
                   <thead>
                     <tr>
-                      <th>Mod #</th>
+                      <th>Module / file</th>
                       <th>Irr (W/m²)</th>
                       <th>Temp (°C)</th>
                       <th>Isc Exp</th>
@@ -519,7 +481,7 @@ export function App() {
                   <tbody>
                     {filteredAnalysisData.map((m) => (
                       <tr key={m.id}>
-                        <td className="font-bold text-white">M{m.idx}</td>
+                        <td className="font-bold text-white">M{m.idx}<span className="block max-w-40 truncate text-slate-400" title={m.fileName}>{m.fileName}</span></td>
                         <td>{m.irr.toFixed(0)}</td>
                         <td>{m.temp.toFixed(1)}</td>
                         <td>{m.isc_exp.toFixed(2)}</td>
@@ -544,28 +506,23 @@ export function App() {
               </div>
             </div>
 
-            {/* STEP 6: REPORT GENERATE & DOWNLOAD BUTTONS (AD REWARDED LOGIC) */}
+            {/* STEP 6: REPORT GENERATE & DOWNLOAD BUTTONS */}
             <div className="glass-card-transparent max-w-2xl w-full p-5 flex flex-col sm:flex-row items-center justify-center gap-4 text-center mx-auto border-2 border-cyan-400/40 shadow-xl shadow-cyan-500/20">
               <div className="space-y-2 text-center w-full">
                 <div className="text-base font-bold font-syne text-white">
-                  📄 Download Official Certified Inspection Report
+                  Download inspection results
                 </div>
-                <p className="text-xs text-slate-300 font-mono">
-                  {adsenseApproved
-                    ? 'Watch 1 sponsored ad to generate unlimited PDF & XLSX reports!'
-                    : '🎉 Pre-Approval Mode Active: 100% Free Unlimited PDF & XLSX Reports!'}
-                </p>
                 <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
                   <button
-                    onClick={handleOpenPdfModal}
+                    onClick={() => exportPdfReport(resultInfo, stcSpecs, analysisData, isPro)}
                     className="btn-animated-cyber bg-gradient-to-r from-cyan-400 via-cyan-500 to-emerald-400 text-slate-950 font-extrabold text-xs py-3 px-6 shadow-cyan-500/50"
                   >
                     <Download className="w-4 h-4 fill-current" />
-                    <span>📄 Download Certified PDF Report</span>
+                    <span>Download PDF report</span>
                   </button>
 
                   <button
-                    onClick={handleOpenExcelModal}
+                    onClick={() => exportExcelData(resultInfo, stcSpecs, analysisData)}
                     className="btn-animated-glass py-3 px-6 text-xs text-emerald-400 border-emerald-500/40 hover:bg-emerald-500/10 font-bold"
                   >
                     <FileSpreadsheet className="w-4 h-4" />
@@ -580,9 +537,6 @@ export function App() {
 
       </main>
 
-      {/* Bottom Ad Banner */}
-      <AdBanner slot="2222222222" />
-
       {/* Footer */}
       <Footer onOpenLegal={(modalType) => setActiveLegalModal(modalType)} />
 
@@ -590,13 +544,6 @@ export function App() {
       <UpgradeModal isOpen={showUpgradeModal} onClose={() => setShowUpgradeModal(false)} />
       <FeedbackModal isOpen={showFeedbackModal} onClose={() => setShowFeedbackModal(false)} />
       <LegalModals activeModal={activeLegalModal} onClose={() => setActiveLegalModal(null)} />
-      <AdRewardedModal
-        isOpen={showAdRewardedModal}
-        onClose={() => setShowAdRewardedModal(false)}
-        onConfirmDownload={executeDownload}
-        reportType={rewardedReportType}
-        adsenseApproved={adsenseApproved}
-      />
     </div>
   );
 }

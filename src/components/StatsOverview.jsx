@@ -40,16 +40,16 @@ export const StatsOverview = ({ analysisData, stcSpecs }) => {
           <div className="bg-cyan-400 h-full rounded-full transition-all duration-500 mx-auto" style={{ width: `${passRate}%` }}></div>
         </div>
         <div className="text-xs font-mono text-emerald-400 mt-3 flex items-center justify-between w-full">
-          <span>IEC Compliance</span>
+          <span>Within tolerance</span>
           <span className="font-bold">{passRate}%</span>
         </div>
       </div>
 
-      {/* Compliance Status Bento Card */}
+      {/* Tolerance status Bento Card */}
       <div className="bento-card-spacious p-7 relative overflow-hidden group text-center flex flex-col items-center justify-center">
         <div className="flex items-center justify-center gap-2 mb-4 w-full">
           <span className="text-xs font-mono text-slate-400 uppercase tracking-widest flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400" /> Compliance Status
+            <CheckCircle2 className="w-4 h-4 text-emerald-400" /> Tolerance status
           </span>
           <span className="text-xs font-mono px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">
             ±{stcSpecs.tolerance}% Tol.
@@ -125,7 +125,7 @@ export const StatsOverview = ({ analysisData, stcSpecs }) => {
           <div className="bg-violet-400 h-full rounded-full transition-all duration-500" style={{ width: `${Math.min(100, Math.abs(Number(avgIscDev)) * 5)}%` }}></div>
         </div>
         <div className="text-xs font-mono text-slate-400 mt-3 flex items-center justify-center gap-1 w-full">
-          <span className="text-violet-300 font-bold">IEC 60891 Corrected</span>
+          <span className="text-violet-300 font-bold">Measured vs. expected</span>
         </div>
       </div>
 

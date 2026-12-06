@@ -30,7 +30,7 @@ export const exportPdfReport = (reportInfo, stcSpecs, analysisData, isPro = fals
     doc.setFontSize(9);
     doc.setFont('helvetica', 'normal');
     doc.setTextColor(...cyanAccent);
-    doc.text(isPro ? 'OFFICIAL PRO EDITION • IEC 60891 COMPLIANCE CERTIFICATE' : 'STANDARD EDITION REPORT', 14, 27);
+    doc.text(reportInfo.isSample ? 'INCLUDES SYNTHETIC TRAINING DATA' : 'FIELD MEASUREMENT COMPARISON', 14, 27);
 
     // Section 1: Executive Metadata & STC Specs (2-Column Summary Box)
     doc.setTextColor(30, 41, 59);
@@ -42,7 +42,7 @@ export const exportPdfReport = (reportInfo, stcSpecs, analysisData, isPro = fals
       ['Project Name:', reportInfo.projectName || 'Solar Plant Site A', 'Isc STC Rating:', `${stcSpecs.isc_stc} A`],
       ['String / Array ID:', reportInfo.stringName || 'String A-01', 'Voc STC Rating:', `${stcSpecs.voc_stc} V`],
       ['Inspection Date:', reportInfo.date || new Date().toLocaleDateString(), 'Isc Temp Coeff (α):', `+${stcSpecs.alpha} %/°C`],
-      ['Certified Inspector:', reportInfo.inspector || 'Rajat Goyal', 'Voc Temp Coeff (β):', `${stcSpecs.beta} %/°C`],
+      ['Inspector:', reportInfo.inspector || 'Rajat Goyal', 'Voc Temp Coeff (β):', `${stcSpecs.beta} %/°C`],
       ['Total Tested Modules:', `${analysisData.length} Modules`, 'Allowed Tolerance:', `±${stcSpecs.tolerance} %`]
     ];
 
@@ -64,7 +64,7 @@ export const exportPdfReport = (reportInfo, stcSpecs, analysisData, isPro = fals
     doc.setFontSize(11);
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(30, 41, 59);
-    doc.text('2. Measured Field Data vs IEC 60891 STC Corrected Values', 14, currentY);
+    doc.text('2. Measured and Expected Field Endpoints', 14, currentY);
 
     // Columns: Isc FIRST, Voc SECOND!
     const tableHeaders = [[
@@ -77,7 +77,7 @@ export const exportPdfReport = (reportInfo, stcSpecs, analysisData, isPro = fals
       'Voc Exp\n(V)',
       'Voc Meas\n(V)',
       'Voc Dev\n(%)',
-      'IEC Status'
+      'Tolerance status'
     ]];
     
     const tableRows = analysisData.map(m => [
@@ -135,25 +135,21 @@ export const exportPdfReport = (reportInfo, stcSpecs, analysisData, isPro = fals
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8);
     doc.setTextColor(100, 116, 139);
-    doc.text(`Report Generated: ${new Date().toLocaleString()} | Algorithm: IEC 60891 Method 1 STC Translation`, 14, finalY + 5);
+    doc.text(`Report Generated: ${new Date().toLocaleString()} | Status uses the selected Isc and Voc tolerance`, 14, finalY + 5);
 
     // Inspector Signature Line
     doc.setDrawColor(200, 200, 200);
     doc.line(140, finalY + 18, 195, finalY + 18);
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(30, 41, 59);
-    doc.text('Certified Inspector Signature', 142, finalY + 22);
+    doc.text('Inspector signature', 142, finalY + 22);
 
     if (!isPro) {
       doc.setFontSize(8);
       doc.setTextColor(140, 140, 140);
       doc.setFont('helvetica', 'italic');
-      doc.text('Generated via PVA-1500 Pro Free Tier. Upgrade to Pro for digital certificate stamp.', 14, finalY + 22);
-    } else {
-      doc.setFontSize(8.5);
-      doc.setTextColor(0, 150, 80);
-      doc.setFont('helvetica', 'bold');
-      doc.text('✓ DIGITALLY VERIFIED IEC 60891 INSPECTION CERTIFICATE', 14, finalY + 22);
+      doc.text('Generated with PVA-1500 Pro Free Tier.', 14, finalY + 22);
+
     }
 
     // Page Numbering
