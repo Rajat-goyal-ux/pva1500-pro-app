@@ -41,6 +41,18 @@ const INITIAL_STC_SPECS = {
   tolerance: 10.0
 };
 
+const PREMIER_PANELS = [
+  [525, 13.63, 49.43],
+  [530, 13.70, 49.43],
+  [535, 13.82, 49.51],
+  [540, 13.94, 49.68],
+  [545, 13.99, 49.76],
+  [550, 14.06, 49.82],
+  [555, 14.12, 49.88],
+].map(([watts, isc_stc, voc_stc]) => ({
+  watts, specs: { isc_stc, voc_stc, alpha: 0.045, beta: -0.30, stc_temp: 25 }
+}));
+
 const INITIAL_SAMPLE_MODULES = [
   { fileName: 'Mod_01_PVA1500.csv', irr: 985, temp: 42.5, isc_meas: 13.12, voc_meas: 46.50, pmax_meas: 460 },
   { fileName: 'Mod_02_PVA1500.csv', irr: 990, temp: 43.1, isc_meas: 13.18, voc_meas: 46.40, pmax_meas: 462 },
@@ -61,6 +73,10 @@ export function App() {
 
   // STC Configuration Specs
   const [stcSpecs, setStcSpecs] = useState(INITIAL_STC_SPECS);
+
+  const selectedPanel = PREMIER_PANELS.find(panel =>
+    Object.entries(panel.specs).every(([key, value]) => stcSpecs[key] === value)
+  );
 
   // Report Information
   const [reportInfo, setReportInfo] = useState({
@@ -253,6 +269,23 @@ export function App() {
                 <Sliders className="w-4 h-4" /> STC Specifications
               </div>
               
+              <label htmlFor="premier-panel" className="text-xs font-mono">
+                Premier Energies panel wattage
+              </label>
+              <select
+                id="premier-panel"
+                className="w-full rounded px-3 py-2 bg-white text-slate-900"
+                value={selectedPanel?.watts ?? ''}
+                onChange={event => {
+                  const panel = PREMIER_PANELS.find(item => item.watts === Number(event.target.value));
+                  if (panel) setStcSpecs(previous => ({ ...previous, ...panel.specs }));
+                }}
+              >
+                <option value="" disabled>Select panel wattage</option>
+                {PREMIER_PANELS.map(({ watts }) => (
+                  <option key={watts} value={watts}>{watts} W · PE-{watts}HB</option>
+                ))}
+              </select>
               {/* Presets */}
               <div className="flex items-center justify-center gap-2 pt-0.5">
                 <button onClick={() => applyStcPreset('perc')} className="btn-animated-glass py-1 px-3 text-[10px] font-mono">
