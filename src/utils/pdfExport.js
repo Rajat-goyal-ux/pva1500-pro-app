@@ -42,7 +42,7 @@ export const exportPdfReport = (reportInfo, stcSpecs, analysisData, isPro = fals
       ['Project Name:', reportInfo.projectName || 'Solar Plant Site A', 'Isc STC Rating:', `${stcSpecs.isc_stc} A`],
       ['String / Array ID:', reportInfo.stringName || 'String A-01', 'Voc STC Rating:', `${stcSpecs.voc_stc} V`],
       ['Inspection Date:', reportInfo.date || new Date().toLocaleDateString(), 'Isc Temp Coeff (α):', `+${stcSpecs.alpha} %/°C`],
-      ['Inspector:', reportInfo.inspector || 'Rajat Goyal', 'Voc Temp Coeff (β):', `${stcSpecs.beta} %/°C`],
+      ['Inspector:', reportInfo.inspector?.trim() || 'Not provided', 'Voc Temp Coeff (β):', `${stcSpecs.beta} %/°C`],
       ['Total Tested Modules:', `${analysisData.length} Modules`, 'Allowed Tolerance:', `±${stcSpecs.tolerance} %`]
     ];
 
