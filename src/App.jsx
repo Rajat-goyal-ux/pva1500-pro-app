@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import { useAuth } from './context/AuthContext';
 import { AnalysisGuide } from './components/AnalysisGuide';
 import { Header } from './components/Header';
@@ -63,7 +63,7 @@ const INITIAL_SAMPLE_MODULES = [
 ];
 
 export function App() {
-  const { user, isPro } = useAuth();
+  const { isPro } = useAuth();
   const [darkMode, setDarkMode] = useState(true);
 
   // Modals state
@@ -82,7 +82,7 @@ export function App() {
   const [reportInfo, setReportInfo] = useState({
     projectName: 'Artemis Solar Park 01',
     stringName: 'String A-12',
-    inspector: user ? user.displayName : 'Rajat Goyal',
+    inspector: '',
     date: new Date().toISOString().split('T')[0]
   });
 
@@ -96,12 +96,6 @@ export function App() {
 
   const [statusMsg, setStatusMsg] = useState({ text: 'Upload a CSV or load the sample data to start.', type: 'info' });
   const [tableSearch, setTableSearch] = useState('');
-
-  useEffect(() => {
-    if (user && !reportInfo.inspector) {
-      setReportInfo(prev => ({ ...prev, inspector: user.displayName }));
-    }
-  }, [user]);
 
   // STC Presets
   const applyStcPreset = (type) => {
