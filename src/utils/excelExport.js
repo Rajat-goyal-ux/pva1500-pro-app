@@ -5,7 +5,7 @@ export const exportExcelData = (reportInfo, stcSpecs, analysisData) => {
     ['PVA-1500 IV Analysis Report Summary'],
     ['Project Name', reportInfo.projectName || 'Solar Plant'],
     ['String Name', reportInfo.stringName || 'String 01'],
-    ['Inspector', reportInfo.inspector || 'Rajat Goyal'],
+    ['Inspector', reportInfo.inspector?.trim() || 'Not provided'],
     ['Date', reportInfo.date || new Date().toLocaleDateString()],
     [''],
     ['Data source', reportInfo.isSample ? 'Includes synthetic training data' : 'Uploaded measurements'],
